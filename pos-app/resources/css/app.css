@@ -70,6 +70,19 @@
     --color-amber-accent: #d97706;
     --color-amber-tint: #fef3c7;
     --color-on-amber-tint: #92400e;
+
+    /* ── KDS Urgency Tokens ───────────────────────────────────────── */
+    /* Diselaraskan dengan header kartu /kitchen:
+       overdue = rose-700, warning = amber-600, safe = emerald-800.
+       Token `kds-safe` juga dipakai untuk hover tombol CTA
+       (`hover:bg-kds-safe`), jadi nilainya lebih gelap dari
+       `cta-emerald` (emerald-700) agar hover terlihat jelas. */
+    --color-kds-overdue: #be123c;      /* rose-700 */
+    --color-on-kds-overdue: #ffffff;
+    --color-kds-warning: #d97706;      /* amber-600 */
+    --color-on-kds-warning: #ffffff;
+    --color-kds-safe: #065f46;         /* emerald-800 — hover tombol CTA */
+    --color-on-kds-safe: #ffffff;
 }
 
 /* ── Typography Weight Utilities (Tailwind v4) ────────────────────── */
