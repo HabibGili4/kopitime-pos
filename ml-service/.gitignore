@@ -1,0 +1,4 @@
+
+# KopiTime ML Artifacts
+models/*.joblib
+!models/.gitkeep
