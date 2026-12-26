@@ -1,6 +1,8 @@
 <?php
 
+use App\Actions\CompleteOrderPreparationAction;
 use App\Actions\CreatePosOrderAction;
+use App\Actions\MarkOrderPickedUpAction;
 use App\Actions\SyncWeatherAction;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
@@ -23,6 +25,11 @@ new #[Layout('components.layouts.app')] class extends Component
 
     public int $activeOrdersCount = 0;
 
+    /** @var array<int, array<string, mixed>> */
+    public array $activeOrders = [];
+
+    public bool $showQueueDrawer = false;
+
     /** Last completed order payload for the success modal + thermal receipt. */
     public ?array $lastOrder = null;
 
@@ -32,7 +39,6 @@ new #[Layout('components.layouts.app')] class extends Component
 
     public function mount(SyncWeatherAction $syncWeather): void
     {
-        // Non-blocking weather sync (invokable action already handles failures internally).
         try {
             $syncWeather();
         } catch (\Throwable $e) {
@@ -126,7 +132,6 @@ new #[Layout('components.layouts.app')] class extends Component
             return;
         }
 
-
         $order->loadMissing('items.menu');
 
         $totalAmount = (int) $order->total_amount;
@@ -138,6 +143,9 @@ new #[Layout('components.layouts.app')] class extends Component
             'customer_name' => $order->customer_name,
             'order_channel' => $order->order_channel instanceof OrderChannel
                 ? $order->order_channel->value
+                : (string) $order->order_channel,
+            'order_channel_label' => $order->order_channel instanceof OrderChannel
+                ? $order->order_channel->label()
                 : (string) $order->order_channel,
             'payment_method' => $order->payment_method,
             'total_cups' => (int) $order->total_cups,
@@ -175,6 +183,76 @@ new #[Layout('components.layouts.app')] class extends Component
         $this->loadActiveOrdersCount();
     }
 
+    public function openQueueDrawer(): void
+    {
+        $this->showQueueDrawer = true;
+        $this->loadActiveOrders();
+    }
+
+    public function closeQueueDrawer(): void
+    {
+        $this->showQueueDrawer = false;
+    }
+
+    public function loadActiveOrders(): void
+    {
+        $orders = Order::with('items.menu')
+            ->whereIn('status', [OrderStatus::Preparing, OrderStatus::Ready])
+            ->orderBy('started_at')
+            ->limit(20)
+            ->get();
+
+        $this->activeOrders = $orders->map(function (Order $order) {
+            $channelLabel = $order->order_channel instanceof OrderChannel
+                ? $order->order_channel->label()
+                : (string) $order->order_channel;
+
+            $status = $order->status instanceof OrderStatus
+                ? $order->status->value
+                : (string) $order->status;
+
+            $startedAt = $order->started_at;
+            $predicted = (float) $order->predicted_prep_min;
+            $endedAt = $startedAt->copy()->addMinutes((int) round($predicted));
+            $remaining = (int) now('Asia/Jakarta')->diffInMinutes($endedAt, false);
+
+            return [
+                'id' => $order->id,
+                'queue_number' => $order->queue_number,
+                'pager_number' => $order->pager_number,
+                'customer_name' => $order->customer_name,
+                'order_channel' => $channelLabel,
+                'status' => $status,
+                'predicted_prep_min' => $predicted,
+                'started_at_iso' => $startedAt->toIso8601String(),
+                'remaining_minutes' => $remaining,
+                'total_cups' => (int) $order->total_cups,
+                'items' => $order->items->map(fn ($item) => [
+                    'id' => $item->id,
+                    'name' => $item->menu?->name ?? 'Menu',
+                    'qty' => (int) $item->quantity,
+                    'note' => (string) ($item->notes ?? ''),
+                ])->all(),
+            ];
+        })->all();
+
+        $this->activeOrdersCount = count($this->activeOrders);
+    }
+
+    public function completePreparation(int $orderId): void
+    {
+        app(CompleteOrderPreparationAction::class)(Order::findOrFail($orderId));
+
+        $this->loadActiveOrders();
+    }
+
+    public function markPickedUp(int $orderId): void
+    {
+        app(MarkOrderPickedUpAction::class)(Order::findOrFail($orderId));
+
+        $this->loadActiveOrders();
+    }
+
     public function formatRupiah(int $value): string
     {
         return 'Rp ' . number_format($value, 0, ',', '.');
@@ -192,6 +270,8 @@ new #[Layout('components.layouts.app')] class extends Component
         'menus' => $menus,
         'shiftSetting' => $shiftSetting,
         'activeOrdersCount' => $activeOrdersCount,
+        'activeOrders' => $activeOrders,
+        'showQueueDrawer' => $showQueueDrawer,
         'lastOrder' => $lastOrder,
         'showSuccessModal' => $showSuccessModal,
         'checkoutError' => $checkoutError,
@@ -200,7 +280,7 @@ new #[Layout('components.layouts.app')] class extends Component
     @checkout-succeeded.window="onCheckoutSucceeded($event.detail)"
     @checkout-failed.window="onCheckoutFailed($event.detail)"
     @keydown.enter.window="if (showSuccessModal) { startNewTransaction(); }"
-    @keydown.escape.window="if (showPaymentModal) { showPaymentModal = false; } else if (showNoteModal) { showNoteModal = false; }"
+    @keydown.escape.window="if (showPaymentModal) { showPaymentModal = false; } else if (showQueueDrawer) { closeQueueDrawer(); } else if (showNoteModal) { showNoteModal = false; }"
     class="h-screen overflow-hidden flex flex-col"
 >
     {{-- ═══════════════════════════════════════════════════════════════
@@ -222,7 +302,7 @@ new #[Layout('components.layouts.app')] class extends Component
             <button
                 type="button"
                 id="open-queue-drawer"
-                @click="refreshQueueCount()"
+                @click="openQueueDrawer()"
                 class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container font-label text-label-sm tabular-nums transition-colors"
             >
                 <span class="material-symbols-outlined text-body-md" aria-hidden="true">format_list_bulleted</span>
@@ -487,7 +567,7 @@ new #[Layout('components.layouts.app')] class extends Component
 
             <div class="px-6 py-4 flex flex-col gap-4">
 
-                {{-- Error banner (e.g. menu out of stock mid-flight) --}}
+                {{-- Error banner --}}
                 <div
                     x-show="checkoutError"
                     x-cloak
@@ -665,7 +745,7 @@ new #[Layout('components.layouts.app')] class extends Component
 
             <div class="w-full flex flex-col items-center gap-2 pt-1 border-t border-light-outline-variant">
                 <p class="font-body text-body-md text-light-on-surface-variant tabular-nums pt-2"
-                   x-text="lastOrder ? (lastOrder.total_cups + ' Cup · ' + lastOrder.order_channel + ' · ' + lastOrder.payment_method + ' · ' + formatRupiah(lastOrder.total_amount)) : ''"></p>
+                   x-text="lastOrder ? (lastOrder.total_cups + ' Cup · ' + (lastOrder.order_channel_label ?? lastOrder.order_channel) + ' · ' + lastOrder.payment_method + ' · ' + formatRupiah(lastOrder.total_amount)) : ''"></p>
                 <span x-show="lastOrder && lastOrder.payment_method === 'cash'"
                       class="inline-flex items-center px-4 py-1 rounded-full bg-emerald-pill-bg text-emerald-pill-text font-label text-label-md tabular-nums"
                       x-text="'Kembalian Tunai: ' + formatRupiah(lastOrder ? lastOrder.change : 0)"></span>
@@ -690,6 +770,125 @@ new #[Layout('components.layouts.app')] class extends Component
     </div>
 
     {{-- ═══════════════════════════════════════════════════════════════════
+         SLIDE-OVER QUEUE DRAWER
+         ═══════════════════════════════════════════════════════════════════ --}}
+    <div
+        x-show="showQueueDrawer"
+        x-cloak
+        x-transition.opacity
+        id="queue-drawer-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="queue-drawer-title"
+        class="fixed inset-0 z-50 flex justify-end bg-black/40"
+        @click.self="closeQueueDrawer()"
+    >
+        <aside class="w-[380px] max-w-full h-full bg-light-surface-container-lowest border-l border-light-outline-variant shadow-2xl flex flex-col">
+
+            {{-- Header --}}
+            <div class="shrink-0 px-6 py-4 border-b border-light-outline-variant flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <h2 id="queue-drawer-title" class="font-headline text-title-md font-bold text-light-on-surface">Kelola Antrean Aktif</h2>
+                    <span class="shrink-0 px-2 py-1 rounded-full bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant font-label text-label-sm tabular-nums"
+                          x-text="activeOrders.length + ' Pesanan'"></span>
+                </div>
+                <button
+                    type="button"
+                    id="close-queue-drawer"
+                    @click="closeQueueDrawer()"
+                    aria-label="Tutup panel antrean"
+                    class="shrink-0 w-9 h-9 rounded-lg border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container flex items-center justify-center font-label text-label-lg"
+                >✕</button>
+            </div>
+
+            {{-- Tabs --}}
+            <div class="shrink-0 px-6 py-2 border-b border-light-outline-variant grid grid-cols-2 gap-1">
+                <button
+                    type="button"
+                    @click="drawerTab = 'preparing'"
+                    :class="drawerTab === 'preparing'
+                        ? 'min-h-9 px-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm'
+                        : 'min-h-9 px-2 rounded-full bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant font-label text-label-sm hover:bg-light-surface-container-high'"
+                    x-text="'Sedang Diracik (' + preparingOrders.length + ')'"
+                ></button>
+                <button
+                    type="button"
+                    @click="drawerTab = 'ready'"
+                    :class="drawerTab === 'ready'
+                        ? 'min-h-9 px-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm'
+                        : 'min-h-9 px-2 rounded-full bg-emerald-pill-bg text-emerald-pill-text border border-emerald-border/40 font-label text-label-sm hover:bg-emerald-tint'"
+                    x-text="'Siap Diambil (' + readyOrders.length + ')'"
+                ></button>
+            </div>
+
+            {{-- Body --}}
+            <div class="flex-1 min-h-0 overflow-y-auto px-6 py-4 flex flex-col gap-4">
+
+                {{-- TAB: Sedang Diracik --}}
+                <div x-show="drawerTab === 'preparing'" class="flex flex-col gap-4">
+                    <template x-if="preparingOrders.length === 0">
+                        <p class="text-center font-body text-body-md text-muted-stone py-8">Tidak ada pesanan yang sedang diracik.</p>
+                    </template>
+                    <template x-for="order in preparingOrders" :key="order.id">
+                        <article class="rounded-xl border border-light-outline-variant border-t-4 border-t-kds-warning bg-light-surface-container-lowest p-4 flex flex-col gap-2 shadow-sm">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-headline text-headline-md text-light-on-surface tabular-nums" x-text="order.queue_number"></span>
+                                    <template x-if="order.pager_number">
+                                        <span class="px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint border border-amber-accent font-label text-label-sm tabular-nums" x-text="order.pager_number"></span>
+                                    </template>
+                                </div>
+                                <span class="px-2 py-1 rounded-full border font-label text-label-sm tabular-nums"
+                                      :class="order.remaining_minutes <= 0
+                                          ? 'bg-rose-alert-bg text-rose-alert-text border-rose-alert-border'
+                                          : 'bg-amber-tint text-on-amber-tint border-amber-accent'"
+                                      x-text="order.remaining_minutes <= 0
+                                          ? 'Lewat ' + Math.abs(order.remaining_minutes) + ' mnt'
+                                          : 'Sisa ' + order.remaining_minutes + ' mnt'"></span>
+                            </div>
+                            <p class="font-body text-body-md text-light-on-surface-variant tabular-nums"
+                               x-text="order.order_channel + ' · ' + order.total_cups + ' Cup'"></p>
+                            <template x-if="order.customer_name">
+                                <p class="font-label text-label-sm text-light-on-surface-variant" x-text="order.customer_name"></p>
+                            </template>
+                            <button
+                                type="button"
+                                @click="completePreparation(order.id)"
+                                class="w-full min-h-10 px-4 rounded-xl bg-cta-emerald text-on-cta font-label text-label-md hover:opacity-95 transition-opacity"
+                            >✓ Pesanan Siap</button>
+                        </article>
+                    </template>
+                </div>
+
+                {{-- TAB: Siap Diambil --}}
+                <div x-show="drawerTab === 'ready'" x-cloak class="flex flex-col gap-4">
+                    <template x-if="readyOrders.length === 0">
+                        <p class="text-center font-body text-body-md text-muted-stone py-8">Belum ada pesanan siap diambil.</p>
+                    </template>
+                    <template x-for="order in readyOrders" :key="order.id">
+                        <article class="rounded-xl border border-emerald-border bg-emerald-tint p-4 flex flex-col gap-2 shadow-sm">
+                            <div class="flex items-center gap-2">
+                                <span class="font-headline text-headline-md text-light-on-surface tabular-nums" x-text="order.queue_number"></span>
+                                <template x-if="order.pager_number">
+                                    <span class="px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint border border-amber-accent font-label text-label-sm tabular-nums" x-text="order.pager_number"></span>
+                                </template>
+                            </div>
+                            <p class="font-body text-body-md text-light-on-surface-variant"
+                               x-text="order.order_channel + (order.customer_name ? ' · ' + order.customer_name : '')"></p>
+                            <button
+                                type="button"
+                                @click="markPickedUp(order.id)"
+                                class="w-full min-h-10 px-4 rounded-xl bg-light-primary text-light-on-primary font-label text-label-md hover:opacity-95 transition-opacity"
+                            >Serahkan</button>
+                        </article>
+                    </template>
+                </div>
+
+            </div>
+        </aside>
+    </div>
+
+    {{-- ═══════════════════════════════════════════════════════════════════
          THERMAL RECEIPT AREA (hidden on-screen, visible on print @ 58mm)
          ═══════════════════════════════════════════════════════════════════ --}}
     <div id="thermal-receipt" class="hidden print:block" aria-hidden="true">
@@ -704,7 +903,7 @@ new #[Layout('components.layouts.app')] class extends Component
 
                     <section class="flex flex-col items-center gap-0.5 pb-2 border-b border-dashed border-black text-[10px] text-center">
                         <span class="font-bold" x-text="lastOrder ? lastOrder.date_time : ''"></span>
-                        <span x-text="lastOrder ? (lastOrder.order_channel + (lastOrder.customer_name ? ' · ' + lastOrder.customer_name : '')) : ''"></span>
+                        <span x-text="lastOrder ? ((lastOrder.order_channel_label ?? lastOrder.order_channel) + (lastOrder.customer_name ? ' · ' + lastOrder.customer_name : '')) : ''"></span>
                     </section>
 
                     <section class="text-center flex flex-col items-center gap-1 pb-2 border-b border-dashed border-black">
@@ -748,7 +947,7 @@ new #[Layout('components.layouts.app')] class extends Component
                     </footer>
                 </article>
 
-                {{-- SLIP 2: BARISTA TICKET — print when queue_mode=pager or autoPrint --}}
+                {{-- SLIP 2: BARISTA TICKET --}}
                 <template x-if="shiftSetting.queue_mode === 'pager' || (lastOrder && lastOrder.auto_print)">
                     <article class="w-[58mm] bg-white text-black px-2 py-3 flex flex-col gap-3 font-mono tabular-nums page-break-before"
                              style="page-break-before: always; break-before: page;">
@@ -761,7 +960,7 @@ new #[Layout('components.layouts.app')] class extends Component
                             <h2 class="text-base font-bold tracking-tight"
                                 x-text="lastOrder ? (lastOrder.queue_number + (lastOrder.pager_number ? ' · PAGER ' + lastOrder.pager_number : '')) : ''"></h2>
                             <p class="text-[10px] font-bold tracking-wider uppercase"
-                               x-text="lastOrder ? (String(lastOrder.order_channel).toUpperCase() + ' · ' + lastOrder.time_only + ' WIB') : ''"></p>
+                               x-text="lastOrder ? (String(lastOrder.order_channel_label ?? lastOrder.order_channel).toUpperCase() + ' · ' + lastOrder.time_only + ' WIB') : ''"></p>
                         </header>
 
                         <section class="flex flex-col gap-2 py-1">
@@ -801,13 +1000,15 @@ new #[Layout('components.layouts.app')] class extends Component
         }
     </style>
 
-<script>
+    <script>
         function posCashier(initial) {
             return {
                 // Server-injected state
                 menus: initial.menus || [],
                 shiftSetting: initial.shiftSetting || { weather: 'Clear', active_baristas: 2, queue_mode: 'display' },
                 activeOrdersCount: initial.activeOrdersCount || 0,
+                activeOrders: initial.activeOrders || [],
+                showQueueDrawer: initial.showQueueDrawer || false,
                 lastOrder: initial.lastOrder || null,
                 showSuccessModal: initial.showSuccessModal || false,
                 checkoutError: initial.checkoutError || null,
@@ -843,6 +1044,7 @@ new #[Layout('components.layouts.app')] class extends Component
                 // Modals
                 showPaymentModal: false,
                 showNoteModal: false,
+                drawerTab: 'preparing',
                 editingItem: null,
                 editingNoteText: '',
                 isSubmitting: false,
@@ -868,6 +1070,12 @@ new #[Layout('components.layouts.app')] class extends Component
                     if (this.cart.length === 0) return false;
                     if (this.paymentMethod === 'cash' && this.cashPaid < this.subtotal) return false;
                     return true;
+                },
+                get preparingOrders() {
+                    return this.activeOrders.filter(o => o.status === 'preparing');
+                },
+                get readyOrders() {
+                    return this.activeOrders.filter(o => o.status === 'ready');
                 },
 
                 // ═══════════════ Helpers ═══════════════
@@ -980,7 +1188,7 @@ new #[Layout('components.layouts.app')] class extends Component
                     this.showPaymentModal = true;
                 },
 
-                // ═══════════════ Checkout (Livewire 4 direct state sync) ═══════════════
+                // ═══════════════ Checkout ═══════════════
                 processCheckout() {
                     if (!this.canConfirmPayment || this.isSubmitting) return;
                     this.isSubmitting = true;
@@ -1005,7 +1213,6 @@ new #[Layout('components.layouts.app')] class extends Component
                         .then(() => {
                             this.isSubmitting = false;
 
-                            // Baca langsung properti publik Livewire 4 yang sudah tersinkronisasi
                             this.checkoutError = this.$wire.checkoutError;
                             this.lastOrder = this.$wire.lastOrder;
                             this.showSuccessModal = this.$wire.showSuccessModal;
@@ -1026,7 +1233,6 @@ new #[Layout('components.layouts.app')] class extends Component
                         });
                 },
 
-                // Dipertahankan sebagai no-op/fallback aman jika ada listener eksternal
                 onCheckoutSucceeded(detail) {
                     this.isSubmitting = false;
                     this.lastOrder = detail?.lastOrder ?? this.$wire.lastOrder;
@@ -1065,11 +1271,38 @@ new #[Layout('components.layouts.app')] class extends Component
                     window.print();
                 },
 
+                // ═══════════════ Queue Drawer ═══════════════
+                openQueueDrawer() {
+                    this.showQueueDrawer = true;
+                    this.$wire.openQueueDrawer().then(() => {
+                        this.activeOrders = this.$wire.activeOrders || [];
+                        this.activeOrdersCount = this.$wire.activeOrdersCount ?? this.activeOrdersCount;
+                    });
+                },
+                closeQueueDrawer() {
+                    this.showQueueDrawer = false;
+                    this.$wire.closeQueueDrawer();
+                },
+                completePreparation(orderId) {
+                    this.$wire.completePreparation(orderId).then(() => {
+                        this.activeOrders = this.$wire.activeOrders || [];
+                        this.activeOrdersCount = this.$wire.activeOrdersCount ?? this.activeOrdersCount;
+                    });
+                },
+                markPickedUp(orderId) {
+                    this.$wire.markPickedUp(orderId).then(() => {
+                        this.activeOrders = this.$wire.activeOrders || [];
+                        this.activeOrdersCount = this.$wire.activeOrdersCount ?? this.activeOrdersCount;
+                    });
+                },
+
                 // ═══════════════ Sync from server ═══════════════
                 syncFromServer() {
                     this.menus = this.$wire.menus ?? this.menus;
                     this.shiftSetting = this.$wire.shiftSetting ?? this.shiftSetting;
                     this.activeOrdersCount = this.$wire.activeOrdersCount ?? this.activeOrdersCount;
+                    this.activeOrders = this.$wire.activeOrders ?? this.activeOrders;
+                    this.showQueueDrawer = this.$wire.showQueueDrawer ?? this.showQueueDrawer;
                     this.lastOrder = this.$wire.lastOrder ?? this.lastOrder;
                     this.showSuccessModal = this.$wire.showSuccessModal ?? this.showSuccessModal;
                     this.checkoutError = this.$wire.checkoutError ?? this.checkoutError;
