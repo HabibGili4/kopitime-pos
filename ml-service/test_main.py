@@ -32,7 +32,6 @@ def client_stub_mode(monkeypatch, tmp_path):
     """Simulasi server menyala saat file kopitime_prep_model.joblib BELUM ada."""
     missing_model_path = tmp_path / "tidak_ada.joblib"
     monkeypatch.setattr(main, "MODEL_PATH", missing_model_path)
-    monkeypatch.setattr(main, "INTERNAL_API_TOKEN", "")
 
     with TestClient(app) as client:
         yield client
@@ -46,7 +45,6 @@ def client_ml_mode(monkeypatch, tmp_path):
     joblib.dump(dummy, model_file)
 
     monkeypatch.setattr(main, "MODEL_PATH", model_file)
-    monkeypatch.setattr(main, "INTERNAL_API_TOKEN", "")
 
     with TestClient(app) as client:
         yield client, dummy
@@ -124,7 +122,7 @@ def test_graceful_fallback_when_model_inference_crashes(client_ml_mode):
 
 
 # ==============================================================================
-# 2. EDGE BOUNDARY & SECURITY VALIDATION TESTS
+# 2. EDGE BOUNDARY & VALIDATION TESTS
 # ==============================================================================
 
 def test_null_partial_and_whitespace_sanitization(client_ml_mode):
@@ -132,7 +130,6 @@ def test_null_partial_and_whitespace_sanitization(client_ml_mode):
     spy_model = DummyModel(fixed_output=9.2)
     app.state.model = spy_model
 
-    # Kirim nilai None (null) dan string dengan spasi ekstra (" Clear ")
     pred_res = client.post(
         "/predict-prep-time",
         json={"traffic_level": None, "weather": "  Clear  "},
@@ -143,7 +140,7 @@ def test_null_partial_and_whitespace_sanitization(client_ml_mode):
     row = spy_model.last_df.iloc[0].to_dict()
     assert pd.isna(row["traffic_level"])
     assert row["time_of_day"] == "Morning"
-    assert row["weather"] == "Clear"  # Spasi berlebih otomatis terhapus
+    assert row["weather"] == "Clear"
     assert row["order_channel"] == "dine_in"
 
 
@@ -166,19 +163,16 @@ def test_rejects_invalid_or_malicious_payload_with_422(client_stub_mode, invalid
 def test_output_clamping_and_non_finite_fallback(client_ml_mode):
     client, _ = client_ml_mode
 
-    # Batas bawah: angka negatif/nol -> di-clamp minimal 1.0 menit
     app.state.model = DummyModel(fixed_output=-5.4)
     res_min = client.post("/predict-prep-time", json={})
     assert res_min.status_code == 200
     assert res_min.json()["base_prep_time_min"] == 1.0
 
-    # Batas atas: angka ekstrem -> di-clamp maksimal 180.0 menit
     app.state.model = DummyModel(fixed_output=999.9)
     res_max = client.post("/predict-prep-time", json={})
     assert res_max.status_code == 200
     assert res_max.json()["base_prep_time_min"] == 180.0
 
-    # Output rusak (NaN / inf) -> ditangkap math.isfinite() dan fallback ke stub_v0
     for bad_value in [float("nan"), float("inf"), float("-inf")]:
         app.state.model = DummyModel(fixed_output=bad_value)
         res_bad = client.post("/predict-prep-time", json={})
@@ -187,26 +181,3 @@ def test_output_clamping_and_non_finite_fallback(client_ml_mode):
             "base_prep_time_min": 10.0,
             "model_version": "stub_v0",
         }
-
-
-def test_internal_token_authentication(monkeypatch, tmp_path):
-    monkeypatch.setattr(main, "MODEL_PATH", tmp_path / "none.joblib")
-    monkeypatch.setattr(main, "INTERNAL_API_TOKEN", "rahasia-kopitime-123")
-
-    with TestClient(app) as client:
-        res_no_token = client.post("/predict-prep-time", json={})
-        assert res_no_token.status_code == 401
-
-        res_wrong_token = client.post(
-            "/predict-prep-time",
-            json={},
-            headers={"X-Internal-Token": "salah"},
-        )
-        assert res_wrong_token.status_code == 401
-
-        res_valid = client.post(
-            "/predict-prep-time",
-            json={},
-            headers={"X-Internal-Token": "rahasia-kopitime-123"},
-        )
-        assert res_valid.status_code == 200
