@@ -4,11 +4,10 @@ from typing import Literal, Optional
 import logging
 import math
 import os
-import secrets
 
 import joblib
 import pandas as pd
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 logging.basicConfig(
@@ -22,7 +21,6 @@ MODEL_PATH = BASE_DIR / "models" / "kopitime_prep_model.joblib"
 FEATURE_COLUMNS = ["traffic_level", "time_of_day", "weather", "order_channel"]
 STUB_PREP_TIME_MIN = 10.0
 
-INTERNAL_API_TOKEN = os.getenv("ML_INTERNAL_TOKEN", "")
 IS_PROD = os.getenv("APP_ENV", "local") == "production"
 
 
@@ -56,16 +54,6 @@ app = FastAPI(
     docs_url=None if IS_PROD else "/docs",
     redoc_url=None if IS_PROD else "/redoc",
 )
-
-
-def verify_internal_token(x_internal_token: Optional[str] = Header(default=None)) -> None:
-    if not INTERNAL_API_TOKEN:
-        return
-    if not x_internal_token or not secrets.compare_digest(x_internal_token, INTERNAL_API_TOKEN):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or missing internal service token",
-        )
 
 
 TrafficLevel = Literal["Low", "Medium", "High"]
@@ -118,11 +106,7 @@ def health_check() -> HealthResponse:
     )
 
 
-@app.post(
-    "/predict-prep-time",
-    response_model=PrepTimeResponse,
-    dependencies=[Depends(verify_internal_token)],
-)
+@app.post("/predict-prep-time", response_model=PrepTimeResponse)
 def predict_prep_time(payload: PrepTimeRequest) -> PrepTimeResponse:
     if not app.state.model_loaded or app.state.model is None:
         return PrepTimeResponse(
