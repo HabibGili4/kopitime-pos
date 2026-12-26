@@ -285,6 +285,32 @@ new #[Layout('components.layouts.app')] class extends Component
         ];
     }
 
+    /**
+     * Rata-rata waktu per saluran — WAJIB exclude is_outlier = true.
+     *
+     * @return array<int, array{label:string, avg_min:float, count:int}>
+     */
+    #[Computed]
+    public function channelPrepTime(): array
+    {
+        $finished = Order::whereIn('status', [OrderStatus::Ready, OrderStatus::Completed])
+            ->where('is_outlier', false)
+            ->whereNotNull('actual_prep_min')
+            ->get();
+
+        $result = [];
+        foreach ([OrderChannel::DineIn, OrderChannel::Takeaway, OrderChannel::GroupOjol] as $ch) {
+            $subset = $finished->filter(fn ($o) => $o->order_channel === $ch);
+            $result[] = [
+                'label' => $ch->label(),
+                'avg_min' => $subset->isEmpty() ? 0.0 : round($subset->avg(fn ($o) => (float) $o->actual_prep_min), 1),
+                'count' => $subset->count(),
+            ];
+        }
+
+        return $result;
+    }
+
     #[Computed]
     public function orderHistory(): array
     {
@@ -923,6 +949,37 @@ new #[Layout('components.layouts.app')] class extends Component
                 </div>
                 <div class="h-[280px] w-full relative">
                     <canvas id="predicted-vs-actual-chart" wire:ignore aria-label="Grafik perbandingan waktu prediksi vs aktual"></canvas>
+                </div>
+            </section>
+
+            {{-- Grafik Rata-Rata Waktu per Saluran (non-outlier) --}}
+            <section class="bg-light-surface-container-lowest rounded-xl border border-light-outline-variant shadow-sm p-5 flex flex-col gap-4">
+                <div class="flex items-start justify-between gap-4 flex-wrap">
+                    <div class="flex flex-col gap-0.5">
+                        <h2 class="font-headline text-headline-md text-light-on-surface">Rata-Rata Waktu per Saluran</h2>
+                        <p class="font-body text-mono-sm text-muted-stone">
+                            Rata-rata actual_prep_min per saluran · non-outlier · target 15 mnt
+                        </p>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-3">
+                    @foreach ($this->channelPrepTime as $ch)
+                        <div class="flex flex-col gap-1">
+                            <div class="flex items-center justify-between">
+                                <span class="font-label text-label-md text-light-on-surface">{{ $ch['label'] }}</span>
+                                <span class="font-mono text-label-md text-muted-stone tabular-nums">
+                                    {{ $this->formatMinutes($ch['avg_min']) }} mnt
+                                    @if ($ch['count'] > 0)
+                                        · {{ $ch['count'] }} pesanan
+                                    @endif
+                                </span>
+                            </div>
+                            <div class="w-full h-3 rounded-full bg-light-surface-container overflow-hidden">
+                                <div class="h-full rounded-full {{ $ch['avg_min'] > 15 ? 'bg-amber-accent' : 'bg-emerald-700' }}"
+                                     style="width: {{ min(100, ($ch['avg_min'] / 20) * 100) }}%"></div>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             </section>
 

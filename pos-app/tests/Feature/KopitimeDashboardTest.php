@@ -374,3 +374,53 @@ it('logout mengakhiri sesi dan mengarahkan ke /login', function () {
 
     $this->assertGuest();
 });
+
+it('channelPrepTime mengecualikan order is_outlier = true', function () {
+    makeDashOrder([
+        'queue_number' => 'A-001',
+        'order_channel' => OrderChannel::DineIn,
+        'actual_prep_min' => 8.0,
+        'status' => OrderStatus::Completed,
+        'is_outlier' => false,
+    ]);
+
+    makeDashOrder([
+        'queue_number' => 'A-002',
+        'order_channel' => OrderChannel::DineIn,
+        'actual_prep_min' => 12.0,
+        'status' => OrderStatus::Completed,
+        'is_outlier' => false,
+    ]);
+
+    makeDashOrder([
+        'queue_number' => 'A-003',
+        'order_channel' => OrderChannel::DineIn,
+        'actual_prep_min' => 70.0,
+        'status' => OrderStatus::Completed,
+        'is_outlier' => true,
+    ]);
+
+    makeDashOrder([
+        'queue_number' => 'A-004',
+        'order_channel' => OrderChannel::Takeaway,
+        'actual_prep_min' => 5.0,
+        'status' => OrderStatus::Completed,
+        'is_outlier' => false,
+    ]);
+
+    $component = Livewire::test('admin.kopitime-dashboard');
+    $channels = collect($component->get('channelPrepTime'));
+
+    $dineIn = $channels->firstWhere('label', 'Dine-in');
+    $takeaway = $channels->firstWhere('label', 'Takeaway');
+    $ojol = $channels->firstWhere('label', 'Grup / Ojol');
+
+    expect($dineIn['avg_min'])->toBe(10.0)
+        ->and($dineIn['count'])->toBe(2);
+
+    expect($takeaway['avg_min'])->toBe(5.0)
+        ->and($takeaway['count'])->toBe(1);
+
+    expect($ojol['avg_min'])->toBe(0.0)
+        ->and($ojol['count'])->toBe(0);
+});
