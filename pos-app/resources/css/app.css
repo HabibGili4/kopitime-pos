@@ -1,0 +1,108 @@
+@import 'tailwindcss';
+
+@theme {
+    /* ── Fonts ────────────────────────────────────────────────────── */
+    --font-headline: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-title: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-label: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* ── Type Scale ───────────────────────────────────────────────── */
+    --text-headline-lg: 1.5rem;
+    --text-headline-lg--line-height: 2rem;
+
+    --text-headline-md: 1.125rem;
+    --text-headline-md--line-height: 1.5rem;
+
+    --text-title-md: 0.9375rem;
+    --text-title-md--line-height: 1.25rem;
+
+    --text-body-md: 0.875rem;
+    --text-body-md--line-height: 1.25rem;
+
+    --text-label-lg: 0.9375rem;
+    --text-label-lg--line-height: 1.25rem;
+
+    --text-label-md: 0.8125rem;
+    --text-label-md--line-height: 1.125rem;
+
+    --text-label-sm: 0.75rem;
+    --text-label-sm--line-height: 1rem;
+
+    --text-mono-sm: 0.75rem;
+    --text-mono-sm--line-height: 1rem;
+
+    /* ── Brand & CTA Emerald Tokens ───────────────────────────────── */
+    --color-cta-emerald: #047857;
+    --color-on-cta: #ffffff;
+    --color-emerald-tint: #ecfdf5;
+    --color-emerald-pill-bg: #d1fae5;
+    --color-emerald-pill-text: #065f46;
+
+    /* ── Light Surface & Primary Tokens ───────────────────────────── */
+    --color-light-background: #f8fafc;
+    --color-light-surface-container-lowest: #ffffff;
+    --color-light-surface-container-low: #f1f5f9;
+    --color-light-surface-container: #e2e8f0;
+    --color-light-surface-container-high: #cbd5e1;
+    --color-light-outline-variant: #cbd5e1;
+
+    --color-light-primary: #0f766e;
+    --color-light-on-primary: #ffffff;
+
+    --color-light-on-surface: #0f172a;
+    --color-light-on-surface-variant: #475569;
+
+    --color-light-error-container: #fee2e2;
+    --color-light-on-error-container: #991b1b;
+
+    /* ── Status & Semantic Tokens ─────────────────────────────────── */
+    --color-success-container: #dcfce7;
+    --color-on-success-container: #166534;
+
+    --color-muted-stone: #64748b;
+
+    --color-rose-alert-border: #f43f5e;
+    --color-rose-alert-bg: #fff1f2;
+    --color-rose-alert-text: #9f1239;
+
+    --color-amber-accent: #d97706;
+    --color-amber-tint: #fef3c7;
+    --color-on-amber-tint: #92400e;
+}
+
+/* ── Typography Weight Utilities (Tailwind v4) ────────────────────── */
+@utility font-headline {
+    font-family: var(--font-headline);
+    font-weight: 700;
+}
+
+@utility font-title {
+    font-family: var(--font-title);
+    font-weight: 600;
+}
+
+@utility font-label {
+    font-family: var(--font-label);
+    font-weight: 600;
+}
+
+/* Alpine cloak helper */
+[x-cloak] {
+    display: none !important;
+}
+
+/* Subtle custom scrollbar for cart panel */
+.cart-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+
+.cart-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.cart-scroll::-webkit-scrollbar-thumb {
+    background-color: var(--color-light-outline-variant);
+    border-radius: 9999px;
+}
