@@ -64,12 +64,9 @@ new #[Layout('components.layouts.app')] class extends Component
                 ->copy()
                 ->addMinutes((int) round((float) $order->predicted_prep_min));
 
-            $channelLabel = match ($order->order_channel) {
-                OrderChannel::DineIn => 'Dine-in',
-                OrderChannel::Takeaway => 'Takeaway',
-                OrderChannel::GroupOjol => 'Grup / Ojol',
-                default => (string) $order->order_channel,
-            };
+            $channelLabel = $order->order_channel instanceof OrderChannel
+                ? $order->order_channel->label()
+                : (string) $order->order_channel;
 
             return [
                 'id' => $order->id,
@@ -87,12 +84,9 @@ new #[Layout('components.layouts.app')] class extends Component
     public function readyPayload(): array
     {
         return $this->readyOrders->map(function (Order $order) {
-            $channelLabel = match ($order->order_channel) {
-                OrderChannel::DineIn => 'Dine-in',
-                OrderChannel::Takeaway => 'Takeaway',
-                OrderChannel::GroupOjol => 'Grup / Ojol',
-                default => (string) $order->order_channel,
-            };
+            $channelLabel = $order->order_channel instanceof OrderChannel
+                ? $order->order_channel->label()
+                : (string) $order->order_channel;
 
             return [
                 'id' => $order->id,

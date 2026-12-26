@@ -83,14 +83,9 @@ new #[Layout('components.layouts.app')] class extends Component
 
     public function channelLabel(Order $order): string
     {
-        $channel = $order->order_channel;
-
-        return match ($channel) {
-            OrderChannel::DineIn => 'Dine-in',
-            OrderChannel::Takeaway => 'Takeaway',
-            OrderChannel::GroupOjol => 'Grup / Ojol',
-            default => (string) $channel,
-        };
+        return $order->order_channel instanceof OrderChannel
+            ? $order->order_channel->label()
+            : (string) $order->order_channel;
     }
 
     /**
