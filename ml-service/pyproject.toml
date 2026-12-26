@@ -15,5 +15,11 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
+    "httpx2>=2.18.2",
     "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+filterwarnings = [
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated:DeprecationWarning",
 ]
