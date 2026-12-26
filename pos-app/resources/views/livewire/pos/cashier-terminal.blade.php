@@ -151,8 +151,8 @@ new #[Layout('components.layouts.app')] class extends Component
             'target_time' => now()->addMinutes((int) round((float) $order->predicted_prep_min))->format('H:i'),
             'items' => $order->items->map(fn ($item) => [
                 'id' => $item->id,
-                'name' => $item->menu?->name ?? $item->menu_name ?? 'Menu',
-                'price' => (int) ($item->menu?->price ?? $item->price ?? 0),
+                'name' => $item->menu?->name ?? 'Menu',
+                'price' => (int) ($item->menu?->price ?? $item->unit_price ?? 0),
                 'qty' => (int) $item->quantity,
                 'note' => (string) ($item->notes ?? ''),
             ])->all(),
