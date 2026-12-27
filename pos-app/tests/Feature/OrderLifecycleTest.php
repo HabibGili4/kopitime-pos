@@ -1,8 +1,8 @@
 <?php
 
-use App\Actions\CompleteOrderPreparationAction;
-use App\Actions\MarkOrderPickedUpAction;
-use App\Actions\UpdateShiftSettingsAction;
+use App\Actions\Order\CompleteOrderPreparationAction;
+use App\Actions\Order\MarkOrderPickedUpAction;
+use App\Actions\Shift\UpdateShiftSettingsAction;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\Order;
@@ -33,7 +33,7 @@ function makePreparingOrder(array $overrides = []): Order
     $sequence++;
 
     return Order::create(array_merge([
-        'queue_number' => 'A-' . str_pad((string) $sequence, 3, '0', STR_PAD_LEFT),
+        'queue_number' => 'A-'.str_pad((string) $sequence, 3, '0', STR_PAD_LEFT),
         'customer_name' => 'Tester',
         'pager_number' => 'P-01',
         'order_channel' => OrderChannel::DineIn,

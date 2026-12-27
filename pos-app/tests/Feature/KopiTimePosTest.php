@@ -1,17 +1,19 @@
 <?php
 
-use App\Actions\CompleteOrderPreparationAction;
-use App\Actions\CreatePosOrderAction;
-use App\Actions\SyncWeatherAction;
+use App\Actions\Order\CompleteOrderPreparationAction;
+use App\Actions\Order\CreatePosOrderAction;
+use App\Actions\Shift\SyncWeatherAction;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\ShiftSetting;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -36,7 +38,7 @@ afterEach(function () {
 function tcMakeMenu(array $overrides = []): Menu
 {
     return Menu::create(array_merge([
-        'name' => 'Menu TC ' . random_int(1000, 9999),
+        'name' => 'Menu TC '.random_int(1000, 9999),
         'category' => 'Kopi',
         'price' => 18000,
         'is_available' => true,
@@ -46,7 +48,7 @@ function tcMakeMenu(array $overrides = []): Menu
 function tcMakePreparingOrder(array $overrides = []): Order
 {
     return Order::create(array_merge([
-        'queue_number' => 'A-' . str_pad((string) random_int(1, 999), 3, '0', STR_PAD_LEFT),
+        'queue_number' => 'A-'.str_pad((string) random_int(1, 999), 3, '0', STR_PAD_LEFT),
         'customer_name' => 'Tester TC',
         'pager_number' => null,
         'order_channel' => OrderChannel::DineIn,
@@ -374,10 +376,10 @@ it('TC-04: Live MAE & rata-rata waktu saji di dashboard mengecualikan outlier', 
     ]);
 
     // Login admin untuk akses dashboard
-    $user = \App\Models\User::create([
+    $user = User::create([
         'email' => 'admin@kopitime.local',
         'name' => 'Admin KopiTime',
-        'password' => \Illuminate\Support\Facades\Hash::make('password'),
+        'password' => Hash::make('password'),
     ]);
     $this->actingAs($user);
 
@@ -457,10 +459,10 @@ it('TC-06: akses /admin/menus tanpa login diarahkan ke /login', function () {
 });
 
 it('TC-06: setelah login, /admin/kopitime bisa diakses', function () {
-    $user = \App\Models\User::create([
+    $user = User::create([
         'email' => 'admin@kopitime.local',
         'name' => 'Admin KopiTime',
-        'password' => \Illuminate\Support\Facades\Hash::make('password'),
+        'password' => Hash::make('password'),
     ]);
 
     $this->actingAs($user)

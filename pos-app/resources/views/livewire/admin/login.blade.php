@@ -36,6 +36,8 @@ new #[Layout('components.layouts.app')] class extends Component
 
     public function fillDemo(): void
     {
+        abort_unless(app()->environment(['local', 'testing']), 403);
+
         $this->email = 'admin@kopitime.local';
         $this->password = 'password';
         $this->error = null;
@@ -120,21 +122,23 @@ new #[Layout('components.layouts.app')] class extends Component
         </form>
 
         {{-- Demo credentials box --}}
-        <div class="mt-6 pt-5 border-t border-slate-100">
-            <div class="bg-slate-50 rounded-xl p-3 flex items-center justify-between gap-3 text-xs text-slate-600">
-                <div class="flex flex-col gap-0.5 min-w-0">
-                    <span class="font-semibold text-slate-700">Akun Demo</span>
-                    <span class="font-mono truncate">admin@kopitime.local</span>
+        @if (app()->environment(['local', 'testing']))
+            <div class="mt-6 pt-5 border-t border-slate-100">
+                <div class="bg-slate-50 rounded-xl p-3 flex items-center justify-between gap-3 text-xs text-slate-600">
+                    <div class="flex flex-col gap-0.5 min-w-0">
+                        <span class="font-semibold text-slate-700">Akun Demo</span>
+                        <span class="font-mono truncate">admin@kopitime.local</span>
+                    </div>
+                    <button
+                        type="button"
+                        wire:click="fillDemo"
+                        class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold text-xs hover:bg-slate-100 transition-colors"
+                    >
+                        Isi Otomatis
+                    </button>
                 </div>
-                <button
-                    type="button"
-                    wire:click="fillDemo"
-                    class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold text-xs hover:bg-slate-100 transition-colors"
-                >
-                    Isi Otomatis
-                </button>
             </div>
-        </div>
+        @endif
     </div>
 
     {{-- Navigasi kembali --}}

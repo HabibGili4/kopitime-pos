@@ -1,7 +1,7 @@
 <?php
 
-use App\Actions\CreatePosOrderAction;
-use App\Actions\SyncWeatherAction;
+use App\Actions\Order\CreatePosOrderAction;
+use App\Actions\Shift\SyncWeatherAction;
 use App\Enums\OrderStatus;
 use App\Models\Menu;
 use App\Models\Order;
@@ -9,6 +9,7 @@ use App\Models\ShiftSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -196,7 +197,11 @@ it('syncs weather from Open-Meteo API using sequence and preserves previous valu
         ->and($setting->weather_synced_at)->not->toBeNull();
 
     $settingAfterFail = $syncWeather(force: true);
-    expect($settingAfterFail->weather)->toBe('Rainy');
+    expect($settingAfterFail->weather)->toBe('Rainy')
+        ->and(Cache::has('weather_sync_backoff'))->toBeTrue();
+
+    // Backoff aktif selama 5 menit; hapus agar request berikutnya diuji.
+    Cache::forget('weather_sync_backoff');
 
     $settingClear = $syncWeather(force: true);
     expect($settingClear->weather)->toBe('Clear');

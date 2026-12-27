@@ -1,9 +1,9 @@
 <?php
 
-use App\Actions\CompleteOrderPreparationAction;
-use App\Actions\CreatePosOrderAction;
-use App\Actions\MarkOrderPickedUpAction;
-use App\Actions\SyncWeatherAction;
+use App\Actions\Order\CompleteOrderPreparationAction;
+use App\Actions\Order\CreatePosOrderAction;
+use App\Actions\Order\MarkOrderPickedUpAction;
+use App\Actions\Shift\SyncWeatherAction;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\Menu;

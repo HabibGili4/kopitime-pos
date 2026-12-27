@@ -1,7 +1,7 @@
 <?php
 
-use App\Actions\CompleteOrderPreparationAction;
-use App\Actions\MarkOrderPickedUpAction;
+use App\Actions\Order\CompleteOrderPreparationAction;
+use App\Actions\Order\MarkOrderPickedUpAction;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\Order;

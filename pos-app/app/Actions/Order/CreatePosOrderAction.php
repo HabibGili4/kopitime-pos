@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Actions;
+namespace App\Actions\Order;
 
+use App\Actions\Prediction\PredictPrepTimeAction;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\DailyQueueCounter;

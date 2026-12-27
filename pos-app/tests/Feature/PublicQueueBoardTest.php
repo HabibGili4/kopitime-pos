@@ -1,6 +1,6 @@
 <?php
 
-use App\Actions\CompleteOrderPreparationAction;
+use App\Actions\Order\CompleteOrderPreparationAction;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\Order;
@@ -24,7 +24,7 @@ afterEach(function () {
 function makeQueueOrder(array $overrides = []): Order
 {
     return Order::create(array_merge([
-        'queue_number' => 'A-' . str_pad((string) random_int(1, 999), 3, '0', STR_PAD_LEFT),
+        'queue_number' => 'A-'.str_pad((string) random_int(1, 999), 3, '0', STR_PAD_LEFT),
         'customer_name' => 'Tester',
         'pager_number' => null,
         'order_channel' => OrderChannel::DineIn,
@@ -112,7 +112,7 @@ it('menampilkan customer_name di kolom kanan tanpa pager_number', function () {
 
 it('memuat maksimal 6 pesanan preparing dan 8 ready', function () {
     for ($i = 1; $i <= 10; $i++) {
-        makeQueueOrder(['queue_number' => 'A-' . str_pad((string) $i, 3, '0', STR_PAD_LEFT)]);
+        makeQueueOrder(['queue_number' => 'A-'.str_pad((string) $i, 3, '0', STR_PAD_LEFT)]);
     }
 
     $component = Livewire::test('pos.public-queue-board');

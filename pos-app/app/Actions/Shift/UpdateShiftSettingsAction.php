@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions;
+namespace App\Actions\Shift;
 
 use App\Models\ShiftSetting;
 use Illuminate\Validation\ValidationException;
@@ -8,6 +8,7 @@ use Illuminate\Validation\ValidationException;
 class UpdateShiftSettingsAction
 {
     public const ALLOWED_WEATHER = ['Clear', 'Rainy'];
+
     public const ALLOWED_QUEUE_MODES = ['display', 'pager'];
 
     public function __invoke(
@@ -48,4 +49,3 @@ class UpdateShiftSettingsAction
         return $setting;
     }
 }
-

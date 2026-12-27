@@ -1,8 +1,8 @@
 <?php
 
-use App\Actions\CompleteOrderPreparationAction;
-use App\Actions\MarkOrderPickedUpAction;
-use App\Actions\UpdateShiftSettingsAction;
+use App\Actions\Order\CompleteOrderPreparationAction;
+use App\Actions\Order\MarkOrderPickedUpAction;
+use App\Actions\Shift\UpdateShiftSettingsAction;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\Menu;
