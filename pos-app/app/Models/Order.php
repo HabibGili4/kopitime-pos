@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -37,6 +38,7 @@ class Order extends Model
         return [
             'order_channel' => OrderChannel::class,
             'status' => OrderStatus::class,
+            'payment_method' => PaymentMethod::class,
             'total_cups' => 'integer',
             'total_amount' => 'integer',
             'predicted_prep_min' => 'decimal:1',

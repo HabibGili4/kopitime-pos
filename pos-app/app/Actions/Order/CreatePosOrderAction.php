@@ -5,12 +5,15 @@ namespace App\Actions\Order;
 use App\Actions\Prediction\PredictPrepTimeAction;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
 use App\Models\DailyQueueCounter;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\ShiftSetting;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class CreatePosOrderAction
@@ -47,11 +50,18 @@ class CreatePosOrderAction
                 'order_channel' => 'Saluran pesanan tidak valid.',
             ]);
 
-        if (! in_array($paymentMethod, ['cash', 'qris_manual', 'debit'], true)) {
+        $paymentMethodValidator = Validator::make(
+            ['payment_method' => $paymentMethod],
+            ['payment_method' => ['required', Rule::enum(PaymentMethod::class)]],
+        );
+
+        if ($paymentMethodValidator->fails()) {
             throw ValidationException::withMessages([
                 'payment_method' => 'Metode pembayaran tidak valid.',
             ]);
         }
+
+        $paymentMethodEnum = PaymentMethod::from($paymentMethod);
 
         $menuIds = collect($items)->pluck('menu_id')->unique()->all();
         $menus = Menu::whereIn('id', $menuIds)->get()->keyBy('id');
@@ -119,7 +129,7 @@ class CreatePosOrderAction
             $now,
             $preparedItems,
             $channelEnum,
-            $paymentMethod,
+            $paymentMethodEnum,
             $customerName,
             $pagerNumber,
             $trafficLevel,
@@ -157,7 +167,7 @@ class CreatePosOrderAction
                 'weather' => $setting->weather,
                 'total_cups' => $totalCups,
                 'total_amount' => $totalAmount,
-                'payment_method' => $paymentMethod,
+                'payment_method' => $paymentMethodEnum,
                 'predicted_prep_min' => $prediction['minutes'],
                 'status' => OrderStatus::Preparing,
                 'is_fallback' => $prediction['is_fallback'],

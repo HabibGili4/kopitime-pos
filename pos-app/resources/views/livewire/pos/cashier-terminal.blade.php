@@ -6,6 +6,7 @@ use App\Actions\Order\MarkOrderPickedUpAction;
 use App\Actions\Shift\SyncWeatherAction;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\ShiftSetting;
@@ -99,7 +100,9 @@ new #[Layout('components.layouts.app')] class extends Component
     ): void {
         $this->checkoutError = null;
 
-        if ($paymentMethod === 'cash') {
+        $paymentMethodEnum = PaymentMethod::tryFrom($paymentMethod);
+
+        if ($paymentMethodEnum === PaymentMethod::Cash) {
             $menuPrices = Menu::whereIn('id', collect($items)->pluck('menu_id')->unique())
                 ->pluck('price', 'id');
 
@@ -135,7 +138,7 @@ new #[Layout('components.layouts.app')] class extends Component
         $order->loadMissing('items.menu');
 
         $totalAmount = (int) $order->total_amount;
-        $paid = $paymentMethod === 'cash' ? max($cashPaid, $totalAmount) : $totalAmount;
+        $paid = $paymentMethodEnum === PaymentMethod::Cash ? max($cashPaid, $totalAmount) : $totalAmount;
 
         $this->lastOrder = [
             'queue_number' => $order->queue_number,
@@ -147,7 +150,12 @@ new #[Layout('components.layouts.app')] class extends Component
             'order_channel_label' => $order->order_channel instanceof OrderChannel
                 ? $order->order_channel->label()
                 : (string) $order->order_channel,
-            'payment_method' => $order->payment_method,
+            'payment_method' => $order->payment_method instanceof PaymentMethod
+                ? $order->payment_method->value
+                : (string) $order->payment_method,
+            'payment_method_label' => $order->payment_method instanceof PaymentMethod
+                ? $order->payment_method->label()
+                : (string) $order->payment_method,
             'total_cups' => (int) $order->total_cups,
             'total_amount' => $totalAmount,
             'predicted_prep_min' => (float) $order->predicted_prep_min,
@@ -275,6 +283,11 @@ new #[Layout('components.layouts.app')] class extends Component
         'lastOrder' => $lastOrder,
         'showSuccessModal' => $showSuccessModal,
         'checkoutError' => $checkoutError,
+        'paymentMethods' => array_map(
+            fn (\App\Enums\PaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()],
+            \App\Enums\PaymentMethod::cases(),
+        ),
+        'cashMethodValue' => \App\Enums\PaymentMethod::Cash->value,
     ]))"
     x-init="syncFromServer()"
     @checkout-succeeded.window="onCheckoutSucceeded($event.detail)"
@@ -601,7 +614,7 @@ new #[Layout('components.layouts.app')] class extends Component
                 </div>
 
                 {{-- Cash only: quick pills + custom input + change indicator --}}
-                <div x-show="paymentMethod === 'cash'" class="flex flex-col gap-2">
+                <div x-show="paymentMethod === cashMethodValue" class="flex flex-col gap-2">
                     <span class="font-label text-label-sm text-light-on-surface-variant">Uang Diterima</span>
 
                     <div class="grid grid-cols-4 gap-1">
@@ -655,7 +668,7 @@ new #[Layout('components.layouts.app')] class extends Component
                     </div>
                 </div>
 
-                <div x-show="paymentMethod !== 'cash'" class="rounded-xl bg-light-surface-container border border-light-outline-variant px-4 py-2">
+                <div x-show="paymentMethod !== cashMethodValue" class="rounded-xl bg-light-surface-container border border-light-outline-variant px-4 py-2">
                     <p class="font-body text-body-md text-light-on-surface-variant text-center"
                        x-text="'Pembayaran via ' + paymentMethodLabel() + ' — pastikan pembayaran terkonfirmasi di mesin EDC / QR.'"></p>
                 </div>
@@ -745,8 +758,8 @@ new #[Layout('components.layouts.app')] class extends Component
 
             <div class="w-full flex flex-col items-center gap-2 pt-1 border-t border-light-outline-variant">
                 <p class="font-body text-body-md text-light-on-surface-variant tabular-nums pt-2"
-                   x-text="lastOrder ? (lastOrder.total_cups + ' Cup · ' + (lastOrder.order_channel_label ?? lastOrder.order_channel) + ' · ' + lastOrder.payment_method + ' · ' + formatRupiah(lastOrder.total_amount)) : ''"></p>
-                <span x-show="lastOrder && lastOrder.payment_method === 'cash'"
+                   x-text="lastOrder ? (lastOrder.total_cups + ' Cup · ' + (lastOrder.order_channel_label ?? lastOrder.order_channel) + ' · ' + (lastOrder.payment_method_label ?? lastOrder.payment_method) + ' · ' + formatRupiah(lastOrder.total_amount)) : ''"></p>
+                <span x-show="lastOrder && lastOrder.payment_method === cashMethodValue"
                       class="inline-flex items-center px-4 py-1 rounded-full bg-emerald-pill-bg text-emerald-pill-text font-label text-label-md tabular-nums"
                       x-text="'Kembalian Tunai: ' + formatRupiah(lastOrder ? lastOrder.change : 0)"></span>
             </div>
@@ -933,10 +946,10 @@ new #[Layout('components.layouts.app')] class extends Component
                             <span x-text="formatRupiah(lastOrder ? lastOrder.total_amount : 0)"></span>
                         </div>
                         <div class="flex items-center justify-between gap-2">
-                            <span x-text="lastOrder ? (lastOrder.payment_method === 'cash' ? 'Tunai (Cash):' : lastOrder.payment_method + ':') : ''"></span>
+                            <span x-text="lastOrder ? ((lastOrder.payment_method_label ?? lastOrder.payment_method) + ':') : ''"></span>
                             <span class="font-bold" x-text="formatRupiah(lastOrder ? lastOrder.paid : 0)"></span>
                         </div>
-                        <div x-show="lastOrder && lastOrder.payment_method === 'cash'" class="flex items-center justify-between gap-2 font-bold">
+                        <div x-show="lastOrder && lastOrder.payment_method === cashMethodValue" class="flex items-center justify-between gap-2 font-bold">
                             <span>Kembalian:</span>
                             <span x-text="formatRupiah(lastOrder ? lastOrder.change : 0)"></span>
                         </div>
@@ -1024,12 +1037,9 @@ new #[Layout('components.layouts.app')] class extends Component
                 orderChannel: 'dine_in',
 
                 // Payment methods
-                paymentMethods: [
-                    { value: 'cash', label: 'Cash' },
-                    { value: 'qris_manual', label: 'QRIS' },
-                    { value: 'debit', label: 'Debit' },
-                ],
-                paymentMethod: 'cash',
+                paymentMethods: initial.paymentMethods || [],
+                paymentMethod: initial.cashMethodValue || '',
+                cashMethodValue: initial.cashMethodValue || '',
 
                 // Form state
                 customerName: '',
@@ -1068,7 +1078,7 @@ new #[Layout('components.layouts.app')] class extends Component
                 },
                 get canConfirmPayment() {
                     if (this.cart.length === 0) return false;
-                    if (this.paymentMethod === 'cash' && this.cashPaid < this.subtotal) return false;
+                    if (this.paymentMethod === this.cashMethodValue && this.cashPaid < this.subtotal) return false;
                     return true;
                 },
                 get preparingOrders() {
@@ -1182,7 +1192,7 @@ new #[Layout('components.layouts.app')] class extends Component
                 openPaymentModal() {
                     if (this.cart.length === 0) return;
                     this.checkoutError = null;
-                    if (this.paymentMethod === 'cash' && (this.cashPaid === 0 || this.activeCashPill === null)) {
+                    if (this.paymentMethod === this.cashMethodValue && (this.cashPaid === 0 || this.activeCashPill === null)) {
                         this.setCashExact();
                     }
                     this.showPaymentModal = true;
@@ -1259,7 +1269,7 @@ new #[Layout('components.layouts.app')] class extends Component
                     this.customerName = '';
                     this.pagerNumber = '';
                     this.orderChannel = 'dine_in';
-                    this.paymentMethod = 'cash';
+                    this.paymentMethod = this.cashMethodValue;
                     this.cashPaid = 0;
                     this.cashInputDisplay = '';
                     this.activeCashPill = null;

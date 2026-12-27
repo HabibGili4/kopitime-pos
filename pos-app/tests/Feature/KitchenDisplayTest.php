@@ -31,16 +31,16 @@ function makeKitchenOrder(array $orderOverrides = [], array $items = []): Order
     $sequence++;
 
     $order = Order::create(array_merge([
-        'queue_number' => 'A-' . str_pad((string) $sequence, 3, '0', STR_PAD_LEFT),
-        'customer_name' => 'Pelanggan ' . $sequence,
-        'pager_number' => 'P-' . str_pad((string) $sequence, 2, '0', STR_PAD_LEFT),
+        'queue_number' => 'A-'.str_pad((string) $sequence, 3, '0', STR_PAD_LEFT),
+        'customer_name' => 'Pelanggan '.$sequence,
+        'pager_number' => 'P-'.str_pad((string) $sequence, 2, '0', STR_PAD_LEFT),
         'order_channel' => OrderChannel::DineIn,
         'traffic_level' => 'Low',
         'time_of_day' => 'Morning',
         'weather' => 'Clear',
         'total_cups' => 1,
         'total_amount' => 22000,
-        'payment_method' => 'qris',
+        'payment_method' => 'qris_manual',
         'predicted_prep_min' => 10.0,
         'status' => OrderStatus::Preparing,
         'is_fallback' => false,

@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Menu\SaveMenuAction;
+use App\Actions\Menu\ToggleMenuAvailabilityAction;
 use App\Actions\Order\CompleteOrderPreparationAction;
 use App\Actions\Order\MarkOrderPickedUpAction;
 use App\Actions\Shift\UpdateShiftSettingsAction;
@@ -8,6 +10,7 @@ use App\Enums\OrderStatus;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\ShiftSetting;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -439,8 +442,7 @@ new #[Layout('components.layouts.app')] class extends Component
 
     public function toggleMenuAvailability(int $menuId): void
     {
-        $menu = Menu::findOrFail($menuId);
-        $menu->update(['is_available' => ! $menu->is_available]);
+        app(ToggleMenuAvailabilityAction::class)($menuId);
         unset($this->menus);
     }
 
@@ -471,34 +473,29 @@ new #[Layout('components.layouts.app')] class extends Component
     {
         $this->menuPrice = (int) $this->menuPrice;
 
-        $rules = [
-            'menuName' => 'required|string|max:120',
-            'menuCategory' => 'required|in:Kopi,Non-Kopi,Snack',
-            'menuPrice' => 'required|integer|min:1000',
-        ];
-
-        if ($this->editingMenuId) {
-            $rules['menuName'] = 'required|string|max:120|unique:menus,name,' . $this->editingMenuId;
-        } else {
-            $rules['menuName'] = 'required|string|max:120|unique:menus,name';
-        }
-
-        $this->validate($rules);
-
-        if ($this->editingMenuId) {
-            Menu::findOrFail($this->editingMenuId)->update([
+        try {
+            app(SaveMenuAction::class)([
                 'name' => $this->menuName,
                 'category' => $this->menuCategory,
                 'price' => $this->menuPrice,
                 'is_available' => $this->menuAvailable,
-            ]);
-        } else {
-            Menu::create([
-                'name' => $this->menuName,
-                'category' => $this->menuCategory,
-                'price' => $this->menuPrice,
-                'is_available' => $this->menuAvailable,
-            ]);
+            ], $this->editingMenuId);
+        } catch (ValidationException) {
+            $fieldMap = [
+                'name' => 'menuName',
+                'category' => 'menuCategory',
+                'price' => 'menuPrice',
+                'is_available' => 'menuAvailable',
+            ];
+
+            $rules = [];
+            foreach (SaveMenuAction::rules($this->editingMenuId) as $field => $fieldRules) {
+                $rules[$fieldMap[$field] ?? $field] = $fieldRules;
+            }
+
+            $this->validate($rules);
+
+            return;
         }
 
         $this->showMenuModal = false;

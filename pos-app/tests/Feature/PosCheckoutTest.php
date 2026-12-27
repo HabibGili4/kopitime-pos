@@ -3,6 +3,7 @@
 use App\Actions\Order\CreatePosOrderAction;
 use App\Actions\Shift\SyncWeatherAction;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\ShiftSetting;
@@ -261,4 +262,16 @@ it('rejects underpaid cash checkout and completes valid checkout via /pos Livewi
         ->assertSet('activeOrdersCount', 1);
 
     expect(Order::count())->toBe(1);
+});
+
+it('provides PaymentMethod enum values and labels', function () {
+    $methods = collect(PaymentMethod::cases())
+        ->mapWithKeys(fn (PaymentMethod $method) => [$method->value => $method->label()])
+        ->all();
+
+    expect($methods)->toBe([
+        'cash' => 'Tunai',
+        'qris_manual' => 'QRIS',
+        'debit' => 'Debit',
+    ]);
 });
