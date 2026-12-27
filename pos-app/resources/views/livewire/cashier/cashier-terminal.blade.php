@@ -268,7 +268,7 @@ new #[Layout('components.layouts.app')] class extends Component
 
     public function render()
     {
-        return view('livewire.pos.cashier-terminal');
+        return view('livewire.cashier.cashier-terminal');
     }
 };
 ?>
@@ -902,7 +902,7 @@ new #[Layout('components.layouts.app')] class extends Component
         </aside>
     </div>
 
-    @include('livewire.pos.partials.thermal-receipt')
+    @include('livewire.cashier.partials.thermal-receipt')
 
     <script>
         function posCashier(initial) {

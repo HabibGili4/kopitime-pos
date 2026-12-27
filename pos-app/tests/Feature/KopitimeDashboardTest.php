@@ -5,8 +5,10 @@ use App\Enums\OrderStatus;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\ShiftSetting;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -25,7 +27,7 @@ afterEach(function () {
 function makeDashOrder(array $overrides = []): Order
 {
     return Order::create(array_merge([
-        'queue_number' => 'A-' . str_pad((string) random_int(1, 999), 3, '0', STR_PAD_LEFT),
+        'queue_number' => 'A-'.str_pad((string) random_int(1, 999), 3, '0', STR_PAD_LEFT),
         'customer_name' => 'Tester',
         'pager_number' => null,
         'order_channel' => OrderChannel::DineIn,
@@ -44,13 +46,13 @@ function makeDashOrder(array $overrides = []): Order
     ], $overrides));
 }
 
-it('merender halaman /admin/kopitime dengan status 200', function () {
-    Livewire::test('admin.kopitime-dashboard')
+it('merender halaman /admin/dashboard dengan status 200', function () {
+    Livewire::test('admin.dashboard')
         ->assertStatus(200)
         ->assertSee('KopiTime Manager')
         ->assertSee('Ringkasan & Insight Bisnis')
         ->assertSee('Operasional & Akurasi Prediksi')
-        ->assertSee('Manajemen Menu & Stok');
+        ->assertSee('Manajemen Menu');
 });
 
 it('redirect /admin/menus ke /login jika belum login', function () {
@@ -60,27 +62,28 @@ it('redirect /admin/menus ke /login jika belum login', function () {
         ->assertRedirect('/login');
 });
 
-it('redirect /admin/menus ke /admin/kopitime?tab=menus setelah login', function () {
-    $user = \App\Models\User::firstOrCreate(
+it('merender halaman /admin/menus setelah login', function () {
+    $user = User::firstOrCreate(
         ['email' => 'admin@kopitime.local'],
-        ['name' => 'Admin KopiTime', 'password' => \Illuminate\Support\Facades\Hash::make('password')]
+        ['name' => 'Admin KopiTime', 'password' => Hash::make('password')]
     );
 
     $this->actingAs($user)
         ->get('/admin/menus')
-        ->assertRedirect('/admin/kopitime?tab=menus');
+        ->assertOk()
+        ->assertSee('Daftar Menu &amp; Ketersediaan Kasir', false);
 });
 
 it('membaca tab operasional dari query string', function () {
     Livewire::withQueryParams(['tab' => 'operasional'])
-        ->test('admin.kopitime-dashboard')
+        ->test('admin.dashboard')
         ->assertSet('tab', 'operasional');
 });
 
-it('membaca tab menus dari query string', function () {
-    Livewire::withQueryParams(['tab' => 'menus'])
-        ->test('admin.kopitime-dashboard')
-        ->assertSet('tab', 'menus');
+it('merender komponen admin.menus dengan status 200', function () {
+    Livewire::test('admin.menus')
+        ->assertStatus(200)
+        ->assertSee('Daftar Menu & Ketersediaan Kasir');
 });
 
 it('Live MAE dan Rata-rata Waktu Racik mengecualikan order is_outlier = true', function () {
@@ -109,7 +112,7 @@ it('Live MAE dan Rata-rata Waktu Racik mengecualikan order is_outlier = true', f
         'is_outlier' => true,
     ]);
 
-    $component = Livewire::test('admin.kopitime-dashboard');
+    $component = Livewire::test('admin.dashboard');
     $ml = $component->get('operationalMlKpis');
 
     expect($ml['live_mae'])->toBe(2.0);
@@ -133,7 +136,7 @@ it('Omzet dan Total Transaksi TETAP menghitung order outlier', function () {
         'is_outlier' => true,
     ]);
 
-    $component = Livewire::test('admin.kopitime-dashboard');
+    $component = Livewire::test('admin.dashboard');
     $fin = $component->get('financialKpis');
 
     expect($fin['revenue'])->toBe(80000);
@@ -143,7 +146,7 @@ it('Omzet dan Total Transaksi TETAP menghitung order outlier', function () {
 it('dataset Chart.js perbandingan mengecualikan outlier dan hanya 15 order terbaru', function () {
     for ($i = 1; $i <= 20; $i++) {
         makeDashOrder([
-            'queue_number' => 'N-' . str_pad((string) $i, 3, '0', STR_PAD_LEFT),
+            'queue_number' => 'N-'.str_pad((string) $i, 3, '0', STR_PAD_LEFT),
             'predicted_prep_min' => 10.0,
             'actual_prep_min' => 11.0,
             'status' => OrderStatus::Completed,
@@ -153,7 +156,7 @@ it('dataset Chart.js perbandingan mengecualikan outlier dan hanya 15 order terba
 
     for ($i = 1; $i <= 5; $i++) {
         makeDashOrder([
-            'queue_number' => 'O-' . str_pad((string) $i, 3, '0', STR_PAD_LEFT),
+            'queue_number' => 'O-'.str_pad((string) $i, 3, '0', STR_PAD_LEFT),
             'predicted_prep_min' => 10.0,
             'actual_prep_min' => 70.0,
             'status' => OrderStatus::Completed,
@@ -161,7 +164,7 @@ it('dataset Chart.js perbandingan mengecualikan outlier dan hanya 15 order terba
         ]);
     }
 
-    $component = Livewire::test('admin.kopitime-dashboard');
+    $component = Livewire::test('admin.dashboard');
     $payload = $component->get('chartPayload');
 
     expect($payload['labels'])->toHaveCount(15);
@@ -174,7 +177,7 @@ it('hourlySalesPayload mengembalikan 14 slot (08:00–21:00)', function () {
         'started_at' => Carbon::parse('2026-12-26 12:30:00', 'Asia/Jakarta'),
     ]);
 
-    $component = Livewire::test('admin.kopitime-dashboard');
+    $component = Livewire::test('admin.dashboard');
     $hourly = $component->get('hourlySalesPayload');
 
     expect($hourly['labels'])->toHaveCount(14)
@@ -187,7 +190,7 @@ it('hourlySalesPayload mengembalikan 14 slot (08:00–21:00)', function () {
 });
 
 it('mengubah weather via UpdateShiftSettingsAction menyimpan ke ShiftSetting', function () {
-    $component = Livewire::test('admin.kopitime-dashboard')
+    $component = Livewire::test('admin.dashboard')
         ->call('updateWeather', 'Rainy');
 
     expect(ShiftSetting::current()->weather)->toBe('Rainy');
@@ -195,7 +198,7 @@ it('mengubah weather via UpdateShiftSettingsAction menyimpan ke ShiftSetting', f
 });
 
 it('mengubah active_baristas via increment/decrement', function () {
-    $component = Livewire::test('admin.kopitime-dashboard');
+    $component = Livewire::test('admin.dashboard');
     $initial = ShiftSetting::current()->active_baristas;
 
     $component->call('incrementBaristas');
@@ -211,7 +214,7 @@ it('mengubah active_baristas via increment/decrement', function () {
 });
 
 it('mengubah queue_mode via UpdateShiftSettingsAction', function () {
-    Livewire::test('admin.kopitime-dashboard')
+    Livewire::test('admin.dashboard')
         ->call('updateQueueMode', 'pager');
 
     expect(ShiftSetting::current()->queue_mode)->toBe('pager');
@@ -225,7 +228,7 @@ it('toggle menu mengubah is_available di database', function () {
         'is_available' => true,
     ]);
 
-    $component = Livewire::test('admin.kopitime-dashboard')
+    $component = Livewire::test('admin.menus')
         ->call('toggleMenuAvailability', $menu->id);
 
     expect($menu->fresh()->is_available)->toBeFalse();
@@ -235,7 +238,7 @@ it('toggle menu mengubah is_available di database', function () {
 });
 
 it('tambah menu baru via modal Livewire', function () {
-    Livewire::test('admin.kopitime-dashboard')
+    Livewire::test('admin.menus')
         ->call('openCreateMenuModal')
         ->assertSet('showMenuModal', true)
         ->assertSet('editingMenuId', null)
@@ -262,7 +265,7 @@ it('edit menu via modal Livewire mengubah data di database', function () {
         'is_available' => true,
     ]);
 
-    Livewire::test('admin.kopitime-dashboard')
+    Livewire::test('admin.menus')
         ->call('openEditMenuModal', $menu->id)
         ->assertSet('showMenuModal', true)
         ->assertSet('editingMenuId', $menu->id)
@@ -289,7 +292,7 @@ it('validasi saveMenu menolak nama duplikat', function () {
         'is_available' => true,
     ]);
 
-    Livewire::test('admin.kopitime-dashboard')
+    Livewire::test('admin.menus')
         ->call('openCreateMenuModal')
         ->set('menuName', 'Es Kopi Susu')
         ->set('menuCategory', 'Kopi')
@@ -302,7 +305,7 @@ it('validasi saveMenu menolak nama duplikat', function () {
 });
 
 it('validasi saveMenu menolak harga di bawah 1000', function () {
-    Livewire::test('admin.kopitime-dashboard')
+    Livewire::test('admin.menus')
         ->call('openCreateMenuModal')
         ->set('menuName', 'Menu Murah')
         ->set('menuCategory', 'Snack')
@@ -312,7 +315,7 @@ it('validasi saveMenu menolak harga di bawah 1000', function () {
 });
 
 it('validasi saveMenu menolak kategori invalid', function () {
-    Livewire::test('admin.kopitime-dashboard')
+    Livewire::test('admin.menus')
         ->call('openCreateMenuModal')
         ->set('menuName', 'Menu Invalid')
         ->set('menuCategory', 'Coffee')
@@ -324,31 +327,31 @@ it('validasi saveMenu menolak kategori invalid', function () {
 it('mengarahkan ke /login jika belum login', function () {
     auth()->logout();
 
-    $this->get('/admin/kopitime')
+    $this->get('/admin/dashboard')
         ->assertRedirect('/login');
 });
 
 it('login berhasil dengan kredensial valid', function () {
-    $user = \App\Models\User::create([
+    $user = User::create([
         'email' => 'admin@kopitime.local',
         'name' => 'Admin KopiTime',
-        'password' => \Illuminate\Support\Facades\Hash::make('password'),
+        'password' => Hash::make('password'),
     ]);
 
     Livewire::test('admin.login')
         ->set('email', 'admin@kopitime.local')
         ->set('password', 'password')
         ->call('login')
-        ->assertRedirect(route('admin.kopitime'));
+        ->assertRedirect(route('admin.dashboard'));
 
     $this->assertAuthenticatedAs($user);
 });
 
 it('login gagal dengan password salah', function () {
-    \App\Models\User::create([
+    User::create([
         'email' => 'admin@kopitime.local',
         'name' => 'Admin KopiTime',
-        'password' => \Illuminate\Support\Facades\Hash::make('password'),
+        'password' => Hash::make('password'),
     ]);
 
     Livewire::test('admin.login')
@@ -361,14 +364,14 @@ it('login gagal dengan password salah', function () {
 });
 
 it('logout mengakhiri sesi dan mengarahkan ke /login', function () {
-    $user = \App\Models\User::firstOrCreate(
+    $user = User::firstOrCreate(
         ['email' => 'admin@kopitime.local'],
-        ['name' => 'Admin KopiTime', 'password' => \Illuminate\Support\Facades\Hash::make('password')]
+        ['name' => 'Admin KopiTime', 'password' => Hash::make('password')]
     );
 
     $this->actingAs($user);
 
-    Livewire::test('admin.kopitime-dashboard')
+    Livewire::test('admin.dashboard')
         ->call('logout')
         ->assertRedirect(route('login'));
 
@@ -408,7 +411,7 @@ it('channelPrepTime mengecualikan order is_outlier = true', function () {
         'is_outlier' => false,
     ]);
 
-    $component = Livewire::test('admin.kopitime-dashboard');
+    $component = Livewire::test('admin.dashboard');
     $channels = collect($component->get('channelPrepTime'));
 
     $dineIn = $channels->firstWhere('label', 'Dine-in');

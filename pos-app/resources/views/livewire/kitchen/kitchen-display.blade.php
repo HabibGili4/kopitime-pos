@@ -122,7 +122,7 @@ new #[Layout('components.layouts.app')] class extends Component
 
     public function render()
     {
-        return view('livewire.pos.kitchen-display');
+        return view('livewire.kitchen.kitchen-display');
     }
 };
 ?>

@@ -1,16 +1,12 @@
 <?php
 
-use App\Actions\Menu\SaveMenuAction;
-use App\Actions\Menu\ToggleMenuAvailabilityAction;
 use App\Actions\Order\CompleteOrderPreparationAction;
 use App\Actions\Order\MarkOrderPickedUpAction;
 use App\Actions\Shift\UpdateShiftSettingsAction;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
-use App\Models\Menu;
 use App\Models\Order;
 use App\Models\ShiftSetting;
-use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -19,18 +15,10 @@ use Livewire\Component;
 new #[Layout('components.layouts.app')] class extends Component
 {
     #[Url]
-    public string $tab = 'ringkasan';   // ringkasan | operasional | menus
+    public string $tab = 'ringkasan';   // ringkasan | operasional
 
     public string $period = 'today';    // today | 7d | month
     public string $auditFilter = 'all'; // all | outlier | fallback
-    public string $menuFilter = 'all';  // all | Kopi | Non-Kopi | Snack
-
-    public bool $showMenuModal = false;
-    public ?int $editingMenuId = null;
-    public string $menuName = '';
-    public string $menuCategory = 'Kopi';
-    public int|string $menuPrice = '';
-    public bool $menuAvailable = true;
 
     // ═══════════════ TAB 1 — RINGKASAN & INSIGHT BISNIS ═══════════════
 
@@ -345,31 +333,11 @@ new #[Layout('components.layouts.app')] class extends Component
         ])->all();
     }
 
-    // ═══════════════ TAB 3 — MANAJEMEN MENU ═══════════════
-
-    #[Computed]
-    public function menus(): array
-    {
-        $query = Menu::orderBy('category')->orderBy('name');
-
-        if ($this->menuFilter !== 'all') {
-            $query->where('category', $this->menuFilter);
-        }
-
-        return $query->get()->map(fn ($m) => [
-            'id' => $m->id,
-            'name' => $m->name,
-            'category' => $m->category,
-            'price' => (int) $m->price,
-            'is_available' => (bool) $m->is_available,
-        ])->all();
-    }
-
     // ═══════════════ ACTIONS ═══════════════
 
     public function setTab(string $tab): void
     {
-        $this->tab = in_array($tab, ['ringkasan', 'operasional', 'menus'], true) ? $tab : 'ringkasan';
+        $this->tab = in_array($tab, ['ringkasan', 'operasional'], true) ? $tab : 'ringkasan';
     }
 
     public function setPeriod(string $period): void
@@ -388,12 +356,6 @@ new #[Layout('components.layouts.app')] class extends Component
     {
         $this->auditFilter = $filter;
         unset($this->orderHistory);
-    }
-
-    public function setMenuFilter(string $filter): void
-    {
-        $this->menuFilter = $filter;
-        unset($this->menus);
     }
 
     public function updateWeather(string $weather): void
@@ -440,78 +402,6 @@ new #[Layout('components.layouts.app')] class extends Component
         unset($this->urgentOrders, $this->operationalMlKpis, $this->orderHistory, $this->activeOrdersCount);
     }
 
-    public function toggleMenuAvailability(int $menuId): void
-    {
-        app(ToggleMenuAvailabilityAction::class)($menuId);
-        unset($this->menus);
-    }
-
-    public function openCreateMenuModal(): void
-    {
-        $this->resetValidation();
-        $this->editingMenuId = null;
-        $this->menuName = '';
-        $this->menuCategory = 'Kopi';
-        $this->menuPrice = '';
-        $this->menuAvailable = true;
-        $this->showMenuModal = true;
-    }
-
-    public function openEditMenuModal(int $id): void
-    {
-        $this->resetValidation();
-        $menu = Menu::findOrFail($id);
-        $this->editingMenuId = $menu->id;
-        $this->menuName = $menu->name;
-        $this->menuCategory = $menu->category;
-        $this->menuPrice = (int) $menu->price;
-        $this->menuAvailable = (bool) $menu->is_available;
-        $this->showMenuModal = true;
-    }
-
-    public function saveMenu(): void
-    {
-        $this->menuPrice = (int) $this->menuPrice;
-
-        try {
-            app(SaveMenuAction::class)([
-                'name' => $this->menuName,
-                'category' => $this->menuCategory,
-                'price' => $this->menuPrice,
-                'is_available' => $this->menuAvailable,
-            ], $this->editingMenuId);
-        } catch (ValidationException) {
-            $fieldMap = [
-                'name' => 'menuName',
-                'category' => 'menuCategory',
-                'price' => 'menuPrice',
-                'is_available' => 'menuAvailable',
-            ];
-
-            $rules = [];
-            foreach (SaveMenuAction::rules($this->editingMenuId) as $field => $fieldRules) {
-                $rules[$fieldMap[$field] ?? $field] = $fieldRules;
-            }
-
-            $this->validate($rules);
-
-            return;
-        }
-
-        $this->showMenuModal = false;
-        $this->editingMenuId = null;
-        $this->reset(['menuName', 'menuCategory', 'menuPrice', 'menuAvailable']);
-        unset($this->menus);
-    }
-
-    public function closeMenuModal(): void
-    {
-        $this->showMenuModal = false;
-        $this->editingMenuId = null;
-        $this->reset(['menuName', 'menuCategory', 'menuPrice', 'menuAvailable']);
-        $this->resetValidation();
-    }
-
     public function logout(): void
     {
         auth()->logout();
@@ -548,7 +438,7 @@ new #[Layout('components.layouts.app')] class extends Component
     {
         $this->dispatch('kopitime-chart-updated', payload: $this->chartPayload);
 
-        return view('livewire.admin.kopitime-dashboard');
+        return view('livewire.admin.dashboard');
     }
 };
 ?>
@@ -608,10 +498,10 @@ new #[Layout('components.layouts.app')] class extends Component
                     class="py-3 text-sm font-medium border-b-2 -mb-px transition-colors {{ $tab === 'operasional' ? 'border-emerald-800 text-emerald-800' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
                 Operasional &amp; Akurasi Prediksi
             </button>
-            <button type="button" wire:click="setTab('menus')"
-                    class="py-3 text-sm font-medium border-b-2 -mb-px transition-colors {{ $tab === 'menus' ? 'border-emerald-800 text-emerald-800' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
-                Manajemen Menu &amp; Stok
-            </button>
+            <a href="{{ route('admin.menus') }}"
+               class="py-3 text-sm font-medium border-b-2 -mb-px transition-colors border-transparent text-slate-500 hover:text-slate-800">
+                Manajemen Menu
+            </a>
         </nav>
     </header>
 
@@ -626,17 +516,7 @@ new #[Layout('components.layouts.app')] class extends Component
              TAB 2: OPERASIONAL & AKURASI PREDIKSI
              ═══════════════════════════════════════════════════════════════ --}}
         @include('livewire.admin.partials.tab-operasional')
-
-        {{-- ═══════════════════════════════════════════════════════════════
-             TAB 3: MANAJEMEN MENU & STOK
-             ═══════════════════════════════════════════════════════════════ --}}
-        @include('livewire.admin.partials.tab-menu')
     </main>
-
-    {{-- ═══════════════════════════════════════════════════════════════
-         MODAL: MENU FORM (Tambah / Edit) — Blade @if
-         ═══════════════════════════════════════════════════════════════ --}}
-    @include('livewire.admin.partials.menu-modal')
 
     <script>
         function dashboardApp(initial) {

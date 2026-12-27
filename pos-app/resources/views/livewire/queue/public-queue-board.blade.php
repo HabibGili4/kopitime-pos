@@ -99,7 +99,7 @@ new #[Layout('components.layouts.app')] class extends Component
 
     public function render()
     {
-        return view('livewire.pos.public-queue-board');
+        return view('livewire.queue.public-queue-board');
     }
 };
 ?>

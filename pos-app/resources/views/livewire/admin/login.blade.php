@@ -31,7 +31,7 @@ new #[Layout('components.layouts.app')] class extends Component
 
         session()->regenerate();
 
-        $this->redirect(route('admin.kopitime'), navigate: false);
+        $this->redirect(route('admin.dashboard'), navigate: false);
     }
 
     public function fillDemo(): void

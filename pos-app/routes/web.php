@@ -2,9 +2,9 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::livewire('/pos', 'pos.cashier-terminal')->name('pos.index');
-Route::livewire('/kitchen', 'pos.kitchen-display')->name('pos.kitchen');
-Route::livewire('/queue', 'pos.public-queue-board')->name('pos.queue');
+Route::livewire('/pos', 'cashier.cashier-terminal')->name('pos.index');
+Route::livewire('/kitchen', 'kitchen.kitchen-display')->name('pos.kitchen');
+Route::livewire('/queue', 'queue.public-queue-board')->name('pos.queue');
 
 // ─── Auth Admin ───
 Route::livewire('/login', 'admin.login')->name('login');
@@ -18,6 +18,6 @@ Route::post('/logout', function () {
 
 // ─── Admin (protected) ───
 Route::middleware('auth')->group(function () {
-    Route::livewire('/admin/kopitime', 'admin.kopitime-dashboard')->name('admin.kopitime');
-    Route::redirect('/admin/menus', '/admin/kopitime?tab=menus')->name('admin.menus');
+    Route::livewire('/admin/dashboard', 'admin.dashboard')->name('admin.dashboard');
+    Route::livewire('/admin/menus', 'admin.menus')->name('admin.menus');
 });

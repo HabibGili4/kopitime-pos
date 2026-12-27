@@ -225,7 +225,7 @@ it('rejects underpaid cash checkout and completes valid checkout via /pos Livewi
     ]);
 
     // 1. Uji uang tunai kurang (Rp 40.000 untuk tagihan Rp 48.000) -> ditolak & tidak membuat Order
-    Livewire::test('pos.cashier-terminal')
+    Livewire::test('cashier.cashier-terminal')
         ->assertStatus(200)
         ->assertSee('Caffè Latte')
         ->call(
@@ -244,7 +244,7 @@ it('rejects underpaid cash checkout and completes valid checkout via /pos Livewi
     expect(Order::count())->toBe(0);
 
     // 2. Uji uang tunai cukup (Rp 50.000 untuk tagihan Rp 48.000) -> sukses & kembalian Rp 2.000
-    Livewire::test('pos.cashier-terminal')
+    Livewire::test('cashier.cashier-terminal')
         ->call(
             'checkout',
             [['menu_id' => $menu->id, 'quantity' => 2, 'notes' => 'Extra hot']],

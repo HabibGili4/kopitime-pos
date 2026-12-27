@@ -383,7 +383,7 @@ it('TC-04: Live MAE & rata-rata waktu saji di dashboard mengecualikan outlier', 
     ]);
     $this->actingAs($user);
 
-    $component = Livewire::test('admin.kopitime-dashboard');
+    $component = Livewire::test('admin.dashboard');
     $ml = $component->get('operationalMlKpis');
 
     // MAE = (|10-12| + |10-8|) / 2 = (2 + 2) / 2 = 2.0 (outlier 65 dikecualikan)
@@ -444,10 +444,10 @@ it('TC-05: Open-Meteo HTTP 500 → tidak throw, weather terakhir dipertahankan',
 // TC-06 — Proteksi Rute Admin
 // ═══════════════════════════════════════════════════════════════
 
-it('TC-06: akses /admin/kopitime tanpa login diarahkan ke /login', function () {
+it('TC-06: akses /admin/dashboard tanpa login diarahkan ke /login', function () {
     auth()->logout();
 
-    $this->get('/admin/kopitime')
+    $this->get('/admin/dashboard')
         ->assertRedirect('/login');
 });
 
@@ -458,7 +458,7 @@ it('TC-06: akses /admin/menus tanpa login diarahkan ke /login', function () {
         ->assertRedirect('/login');
 });
 
-it('TC-06: setelah login, /admin/kopitime bisa diakses', function () {
+it('TC-06: setelah login, /admin/dashboard bisa diakses', function () {
     $user = User::create([
         'email' => 'admin@kopitime.local',
         'name' => 'Admin KopiTime',
@@ -466,6 +466,6 @@ it('TC-06: setelah login, /admin/kopitime bisa diakses', function () {
     ]);
 
     $this->actingAs($user)
-        ->get('/admin/kopitime')
+        ->get('/admin/dashboard')
         ->assertStatus(200);
 });

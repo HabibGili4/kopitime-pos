@@ -116,7 +116,7 @@ it('menampilkan pesanan preparing beserta kuantitas, nama pelanggan/pager, dan c
         ]
     );
 
-    Livewire::test('pos.kitchen-display')
+    Livewire::test('kitchen.kitchen-display')
         ->assertSee('A-015')
         ->assertSee('Budi')
         ->assertSee('P-07')
@@ -131,7 +131,7 @@ it('completePreparation memanggil CompleteOrderPreparationAction dan memindahkan
 
     Carbon::setTestNow(Carbon::parse('2026-12-26 09:10:00', 'Asia/Jakarta'));
 
-    $component = Livewire::test('pos.kitchen-display')
+    $component = Livewire::test('kitchen.kitchen-display')
         ->call('completePreparation', $order->id);
 
     $component->assertSee('SIAP DIAMBIL');
@@ -150,7 +150,7 @@ it('markPickedUp memindahkan pesanan ready ke completed dan menghilangkannya dar
         'completed_at' => now('Asia/Jakarta'),
     ]);
 
-    $component = Livewire::test('pos.kitchen-display')
+    $component = Livewire::test('kitchen.kitchen-display')
         ->assertSee('A-099')
         ->call('markPickedUp', $order->id);
 
@@ -166,7 +166,7 @@ it('menampilkan tombol "Selesaikan (Lupa Tutup)" untuk order outlier (> 60 menit
 
     Carbon::setTestNow(Carbon::parse('2026-12-26 10:05:00', 'Asia/Jakarta')); // 65 menit
 
-    Livewire::test('pos.kitchen-display')
+    Livewire::test('kitchen.kitchen-display')
         ->assertSee('Selesaikan (Lupa Tutup)');
 });
 
@@ -176,7 +176,7 @@ it('completeAsOutlier memaksa is_outlier = true walau durasi < 60 menit', functi
 
     Carbon::setTestNow(Carbon::parse('2026-12-26 09:25:00', 'Asia/Jakarta')); // 25 menit
 
-    Livewire::test('pos.kitchen-display')
+    Livewire::test('kitchen.kitchen-display')
         ->call('completeAsOutlier', $order->id);
 
     $order->refresh();
@@ -191,7 +191,7 @@ it('menentukan status urgency kartu berdasarkan sisa waktu', function (int $elap
 
     Carbon::setTestNow(Carbon::parse('2026-12-26 09:00:00', 'Asia/Jakarta')->addMinutes($elapsedMinutes));
 
-    $component = Livewire::test('pos.kitchen-display');
+    $component = Livewire::test('kitchen.kitchen-display');
     expect($component->instance()->urgency($order))->toBe($expectedUrgency);
 })->with([
     'safe (sisa 7 mnt)' => [3, 'safe'],
