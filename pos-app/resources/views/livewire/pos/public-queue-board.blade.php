@@ -108,12 +108,13 @@ new #[Layout('components.layouts.app')] class extends Component
 
     {{-- TOPBAR --}}
     <header class="h-[56px] shrink-0 px-8 border-b border-slate-200 flex items-center justify-between gap-4">
-        <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center">
-                <span class="material-symbols-outlined text-base" aria-hidden="true">local_cafe</span>
-            </div>
-            <h1 class="font-headline text-headline-md text-slate-900">KopiTime · Status Pesanan</h1>
-        </div>
+        <x-brand-lockup
+            title="KopiTime · Status Pesanan"
+            title-tag="h1"
+            wrapper-class="flex items-center gap-2.5"
+            icon-wrap-class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center"
+            title-class="font-headline text-headline-md text-slate-900"
+        />
 
         <div
             x-data="clock()"

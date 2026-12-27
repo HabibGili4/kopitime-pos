@@ -56,13 +56,16 @@ new #[Layout('components.layouts.app')] class extends Component
     <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200/80 shadow-sm p-8">
 
         {{-- Header Identitas --}}
-        <div class="text-center mb-6">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-800 text-white mx-auto flex items-center justify-center mb-4">
-                <span class="material-symbols-outlined text-[24px]" aria-hidden="true">local_cafe</span>
-            </div>
-            <h1 class="text-2xl font-extrabold text-slate-900">KopiTime Manager</h1>
-            <p class="text-sm text-slate-500 mt-1">Masuk untuk mengelola operasional shift &amp; menu</p>
-        </div>
+        <x-brand-lockup
+            title="KopiTime Manager"
+            subtitle="Masuk untuk mengelola operasional shift & menu"
+            title-tag="h1"
+            wrapper-class="text-center mb-6"
+            icon-wrap-class="w-12 h-12 rounded-2xl bg-emerald-800 text-white mx-auto flex items-center justify-center mb-4"
+            icon-class="text-[24px]"
+            title-class="text-2xl font-extrabold text-slate-900"
+            subtitle-class="text-sm text-slate-500 mt-1"
+        />
 
         {{-- Error banner --}}
         @if ($error)

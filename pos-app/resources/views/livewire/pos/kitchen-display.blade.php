@@ -136,12 +136,13 @@ new #[Layout('components.layouts.app')] class extends Component
          ═══════════════════════════════════════════════════════════════ --}}
     <header class="h-[56px] shrink-0 px-6 bg-light-surface-container-lowest border-b border-light-outline-variant flex items-center justify-between gap-4">
         <div class="flex items-center gap-4">
-            <div class="flex items-center gap-2">
-                <div class="w-8 h-8 rounded-lg bg-light-primary text-light-on-primary flex items-center justify-center">
-                    <span class="material-symbols-outlined text-base" aria-hidden="true">local_cafe</span>
-                </div>
-                <h1 class="font-headline text-headline-md text-light-on-surface">KopiTime Kitchen · Antrean Dapur</h1>
-            </div>
+            <x-brand-lockup
+                title="KopiTime Kitchen · Antrean Dapur"
+                title-tag="h1"
+                wrapper-class="flex items-center gap-2"
+                icon-wrap-class="w-8 h-8 rounded-lg bg-light-primary text-light-on-primary flex items-center justify-center"
+                title-class="font-headline text-headline-md text-light-on-surface"
+            />
 
             <span role="status" class="inline-flex items-center px-2 py-1 rounded-full bg-light-surface-container text-light-on-surface border border-light-outline-variant font-label text-label-sm tabular-nums">
                 <span>{{ $this->preparingOrders->count() }} Sedang Diracik</span>
